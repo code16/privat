@@ -43,6 +43,10 @@ PRIVAT_EXCEPTED_URLS="/login,/admin"
 PRIVAT_EXCEPTED_HOSTS="admin.mywebsite.com"
 ```
 
+URLs accept `*` wildcards. Keep in mind that an excluded page may call other URLs which are still protected, so you may have to exclude them too.
+
+Livewire calls always go through Privat, so Livewire components work on excluded pages: they need a component snapshot signed with the app key, which only comes from a page the visitor could open.
+
 ### Waiting page
 
 If you need to present a public waiting page, set the waiting page view name in the `PRIVAT_WAITING_VIEW` env key:

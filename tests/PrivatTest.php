@@ -93,6 +93,18 @@ test('we can exclude hosts from privat', function () {
     $this->get('http://opened2.test')->assertStatus(200);
 });
 
+test('we let Livewire calls through', function () {
+    Route::middleware(PrivatMiddleware::class)
+        ->post('/livewire-1a2b3c4d/update', fn () => '')
+        ->name('default-livewire.update');
+    Route::middleware(PrivatMiddleware::class)
+        ->post('/tenant/livewire/update', fn () => '')
+        ->name('tenant.livewire.update');
+
+    $this->postJson('/livewire-1a2b3c4d/update')->assertStatus(200);
+    $this->postJson('/tenant/livewire/update')->assertStatus(200);
+});
+
 test('we redirect to homepage on a privat url if privat is off', function () {
     config()->set('privat.enabled', false);
 
@@ -114,4 +126,34 @@ test('we keep the query string when redirecting to the intended url', function (
 
     $this->post('/privat', ['password' => 'aaa'])
         ->assertRedirect('/page?baz=1&foo=bar');
+});
+
+test('we redirect to the previous page instead of the url of a blocked POST request', function () {
+    config()->set('privat.password', 'aaa');
+
+    Route::middleware(PrivatMiddleware::class)->get('/page', fn () => 'Page '.request('foo'));
+    Route::middleware(PrivatMiddleware::class)->post('/contact', fn () => '');
+
+    $this->from('/page?foo=bar')
+        ->post('/contact')
+        ->assertRedirect('/privat');
+
+    // Following a redirect to the POST url would end up in a 405
+    $this->followingRedirects()
+        ->post('/privat', ['password' => 'aaa'])
+        ->assertStatus(200)
+        ->assertSee('Page bar');
+});
+
+test('we redirect to the previous page instead of the url of a blocked JSON request', function () {
+    config()->set('privat.password', 'aaa');
+
+    Route::middleware(PrivatMiddleware::class)->get('/api/data', fn () => []);
+
+    $this->from('/page')
+        ->getJson('/api/data')
+        ->assertRedirect('/privat');
+
+    $this->post('/privat', ['password' => 'aaa'])
+        ->assertRedirect('/page');
 });

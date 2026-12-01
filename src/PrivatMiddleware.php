@@ -19,9 +19,10 @@ class PrivatMiddleware
                 return redirect('/privat_waiting');
             }
 
-            session()->put('url.intended', $request->fullUrl());
-
-            return redirect('/privat');
+            // Like the auth middleware, only remember a page visit as the intended url: a POST or JSON request
+            // (a form posted after the session expired, for instance) can't be replayed with a GET, so we keep
+            // the previous page instead
+            return redirect()->guest('/privat');
         }
 
         return $next($request);
@@ -50,6 +51,10 @@ class PrivatMiddleware
             return true;
         }
 
+        if ($this->isLivewireUpdateRoute($request)) {
+            return true;
+        }
+
         if (array_any(
             explode(',', config('privat.except.hosts', '')),
             fn($exceptedHost) => $request->getHttpHost() == $exceptedHost
@@ -68,5 +73,15 @@ class PrivatMiddleware
         }
 
         return false;
+    }
+
+    /**
+     * Livewire calls of a page excluded from Privat must go through, and the update route is useless without a
+     * component snapshot signed with the app key, which only comes from a page the visitor could open. Livewire
+     * names its update route, custom ones included, with a name ending with "livewire.update", whatever its url.
+     */
+    protected function isLivewireUpdateRoute($request): bool
+    {
+        return str_ends_with((string) $request->route()?->getName(), 'livewire.update');
     }
 }
